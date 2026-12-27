@@ -13,8 +13,9 @@ CXX = gcc
 MD := mkdir
 
 TDIR = $(SAT_WS)/unittest
-INCLUDES = -I$(SAT_GIT)/src/generic -I. 
-SOURCES = $(wildcard *.c)
+INCLUDES = -I. $(addprefix -I$(SAT_GIT)/src/,generic graphics logic objects controls audio main)
+vpath %.c $(SAT_GIT)/src/logic $(SAT_GIT)/src/objects
+SOURCES = $(wildcard *.c) collision.c rocket.c
 OBJS = $(addprefix $(TDIR)/, $(SOURCES:.c=.o))
 
 ifdef DEBUG
@@ -28,7 +29,7 @@ $(TDIR):
 	$(MD) -p $(TDIR)
 
 # Compiling
-$(OBJS): $(TDIR)/%.o: ./%.c
+$(OBJS): $(TDIR)/%.o: %.c
 	$(CXX) -c $(INCLUDES) $(CFLAGS) $< -o $@
 
 # Linking the program.
