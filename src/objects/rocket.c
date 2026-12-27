@@ -94,13 +94,14 @@ unsigned int rocket_update(gholder *gh, struct object *rt) {
 		LOG("ERR: Failed to apply gravity update for rocket, id=%d", rt->id);
 	}
 
-	/* Check collision for all planets */
-	if (collision_object_mult(gh->ptl, rt) != COLLISION_OK) {
+	/* Check for collisions with planets and moons */
+	if (collision_object_mult(gh->ptl, rt) != COLLISION_OK ||
+		collision_object_mult(gh->mnl, rt) != COLLISION_OK) {
 		rt->dead = 1;
 		rt->image = (gfx_image_get(gh->imgl, "gfx_ship_broken.png"))->image;
 		gh->state = STATE_GAMEOVER;
 		if(audio_play_sound(gh->audiodev, "src/audio/sounds/231889__zxin__crash.wav") != 0) {
-			LOG("ERR: Could not queue audio for ship collision with planet");
+			LOG("ERR: Could not queue audio for ship collision");
 		}
 		return OBJECT_COL;
 	}

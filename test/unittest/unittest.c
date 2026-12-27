@@ -1,6 +1,7 @@
 #include "position.h"
 #include "object.h"
 #include "graphics.h"
+#include "rocket.h"
 #include "CUnit/Basic.h"
 
 /*****************
@@ -262,6 +263,49 @@ void test_gfx_surface_draw(void) {
 	CU_ASSERT(GRAPHICS_OK == gfx_surface_draw(renderer, image->image, RES_WIDTH, RES_HEIGHT, 360));
 }
 
+/* Count sound requests without playing audio during rocket tests. */
+static int sound_count;
+
+int audio_play_sound(SDL_AudioDeviceID *audiodev, char *sound) {
+	sound_count++;
+	return 0;
+}
+
+void test_rocket_moon_collision(void) {
+	SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+		SDL_TEXTUREACCESS_STATIC, 20, 20);
+	CU_ASSERT_PTR_NOT_NULL_FATAL(texture);
+
+	position ship_pos = {200, 200, UPDATE_FREQ, 0};
+	position moon_pos = {212, 200, 0, 0};
+	position goal_pos = {500, 200, 0, 0};
+	object ship = {.pos = &ship_pos, .mass = 1};
+	object moon = {.pos = &moon_pos, .image = texture};
+	object goal = {.pos = &goal_pos, .image = texture};
+	object_list planets = {0}, moons = {0};
+	gfx_image broken = {.name = "gfx_ship_broken.png", .image = texture};
+	gfx_image_list images = {.head = &broken, .n_images = 1};
+	gholder gh = {.state = STATE_RUNTIME, .ptl = &planets, .mnl = &moons,
+		.gbase = &goal, .imgl = &images};
+
+	/* The ship moves one pixel per update. The moon has a radius of ten. */
+	sound_count = 0;
+	CU_ASSERT_EQUAL(rocket_update(&gh, &ship), OBJECT_OK);
+	object_list_add(&moons, &moon);
+	CU_ASSERT_EQUAL(rocket_update(&gh, &ship), OBJECT_OK);
+	CU_ASSERT_EQUAL(gh.state, STATE_RUNTIME);
+	CU_ASSERT_EQUAL(sound_count, 0);
+
+	CU_ASSERT_EQUAL(rocket_update(&gh, &ship), OBJECT_COL);
+	CU_ASSERT_EQUAL(gh.state, STATE_GAMEOVER);
+	CU_ASSERT_TRUE(ship.dead);
+	CU_ASSERT_PTR_EQUAL(ship.image, broken.image);
+	CU_ASSERT_EQUAL(rocket_update(&gh, &ship), OBJECT_OK);
+	CU_ASSERT_EQUAL(sound_count, 1);
+
+	SDL_DestroyTexture(texture);
+}
+
 /*****************
  * Utility tests
  ******************/
@@ -346,6 +390,7 @@ int main(void)
 		(NULL == CU_add_test(pSuite, "Populating image list", test_gfx_populate_list_folder)) ||
 		(NULL == CU_add_test(pSuite, "Setting text", test_gfx_text_set)) ||
 		(NULL == CU_add_test(pSuite, "Drawing line", test_gfx_line_draw)) ||
+		(NULL == CU_add_test(pSuite, "Rocket collision with moon", test_rocket_moon_collision)) ||
 		(NULL == CU_add_test(pSuite, "Drawing surface", test_gfx_surface_draw))) {
 		CU_cleanup_registry();
 		return CU_get_error();
